@@ -10,6 +10,7 @@ from glasp_export import load_token, fetch_highlights
 # ---------------------------------------------------------------------------
 
 LOOKBACK_HOURS = int(os.getenv("LOOKBACK_HOURS", "24"))
+MAX_HIGHLIGHTS = int(os.getenv("MAX_HIGHLIGHTS", "0") or "0")
 
 NOTION_API = "https://api.notion.com/v1"
 NOTION_VERSION = "2022-06-28"
@@ -158,6 +159,32 @@ def create_page(api_key: str, database_id: str, doc: dict) -> None:
     resp.raise_for_status()
 
 
+def limit_to_latest_highlights(documents: list[dict], max_highlights: int) -> list[dict]:
+    """Return documents containing only the latest highlights across all docs."""
+    if max_highlights <= 0:
+        return documents
+
+    ranked = []
+    for doc_index, doc in enumerate(documents):
+        for highlight in doc.get("highlights") or []:
+            timestamp = highlight.get("highlighted_at") or highlight.get("created_at") or ""
+            ranked.append((timestamp, doc_index, highlight))
+
+    ranked.sort(key=lambda item: item[0], reverse=True)
+    selected = ranked[:max_highlights]
+    selected_by_doc: dict[int, list[dict]] = {}
+    for _, doc_index, highlight in selected:
+        selected_by_doc.setdefault(doc_index, []).append(highlight)
+
+    limited = []
+    for doc_index in sorted(selected_by_doc):
+        doc_copy = dict(documents[doc_index])
+        doc_copy["highlights"] = selected_by_doc[doc_index]
+        limited.append(doc_copy)
+
+    return limited
+
+
 def _map_color(color: str) -> str:
     """Map Glasp highlight color to Notion block color."""
     mapping = {
@@ -187,6 +214,10 @@ def main() -> None:
 
     documents = fetch_highlights(token, updated_after=updated_after)
     print(f"Fetched {len(documents)} document(s).")
+
+    if MAX_HIGHLIGHTS > 0:
+        documents = limit_to_latest_highlights(documents, MAX_HIGHLIGHTS)
+        print(f"Limited export to latest {MAX_HIGHLIGHTS} highlight(s).")
 
     existing_urls = get_existing_urls(api_key, database_id)
     print(f"Found {len(existing_urls)} existing page(s) in Notion (for dedup).")

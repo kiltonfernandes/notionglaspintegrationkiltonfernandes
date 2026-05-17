@@ -1,9 +1,24 @@
 name: "Glasp to Notion"
 
 on:
+  push:
+    branches: ["main"]
+    paths:
+      - ".github/workflows/glasp_to_notion.yml"
+      - "scripts/glasp_export.py"
+      - "scripts/glasp_to_notion.py"
   schedule:
     - cron: "0 9 * * *"   # Daily at 09:00 UTC - change to your preferred time
-  workflow_dispatch:       # Allow manual trigger from Actions tab
+  workflow_dispatch:
+    inputs:
+      max_highlights:
+        description: "Max highlights to export. Use 0 for no limit."
+        required: false
+        default: "3"
+      lookback_hours:
+        description: "How far back to fetch highlights."
+        required: false
+        default: "720"
 
 jobs:
   export:
@@ -43,6 +58,8 @@ jobs:
           NOTION_API_KEY: ${{ secrets.NOTION_API_KEY }}
           NOTION_DATABASE_ID: ${{ secrets.NOTION_DATABASE_ID }}
           PYTHONPATH: scripts
+          MAX_HIGHLIGHTS: ${{ github.event.inputs.max_highlights || '3' }}
+          LOOKBACK_HOURS: ${{ github.event.inputs.lookback_hours || '720' }}
           # Optional configuration
-          # LOOKBACK_HOURS: "24"    # How far back to fetch (default: 24)
+          # Use MAX_HIGHLIGHTS: "0" to export all fetched highlights.
         run: python scripts/glasp_to_notion.py
