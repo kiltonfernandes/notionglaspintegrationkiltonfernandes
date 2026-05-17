@@ -58,8 +58,8 @@ jobs:
           NOTION_API_KEY: ${{ secrets.NOTION_API_KEY }}
           NOTION_DATABASE_ID: ${{ secrets.NOTION_DATABASE_ID }}
           PYTHONPATH: scripts
-          MAX_HIGHLIGHTS: ${{ github.event.inputs.max_highlights || '3' }}
-          LOOKBACK_HOURS: ${{ github.event.inputs.lookback_hours || '720' }}
+          MAX_HIGHLIGHTS: "3"
+          LOOKBACK_HOURS: "720"
           # Optional configuration
           # Use MAX_HIGHLIGHTS: "0" to export all fetched highlights.
         run: python scripts/glasp_to_notion.py
